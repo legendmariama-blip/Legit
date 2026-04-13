@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ChillForge Overdrive</title>
+    <style>
+        :root { --user-color: #f0f; --user-shadow: #f0f; }
+        body { margin: 0; background: #050505; color: #fff; font-family: 'Segoe UI', sans-serif; overflow: hidden; touch-action: none; text-align: center; }
+        canvas { background: #000; display: block; margin: 0 auto; border: 2px solid var(--user-color); box-shadow: 0 0 20px var(--user-color); transition: filter 0.3s; }
+        .header { position: absolute; top: 10px; width: 100%; color: var(--user-color); font-weight: 900; letter-spacing: 4px; font-size: 18px; text-shadow: 0 0 10px var(--user-color); }
+        .score { position: absolute; top: 35px; width: 100%; font-size: 14px; color: #888; }
+        
+        #battle-container { display: none; position: absolute; top: 60px; width: 80%; left: 10%; height: 6px; background: #222; border-radius: 10px; border: 1px solid #444; }
+        #friend-progress { position: absolute; left: 0%; top: -8px; font-size: 18px; transition: 0.2s; }
+        #target-flag { position: absolute; right: -5px; top: -8px; font-size: 18px; filter: grayscale(1); }
+
+        #milestone { position: absolute; top: 90px; width: 100%; color: #fff; font-size: 18px; font-weight: bold; opacity: 0; transition: 0.5s; pointer-events: none; z-index: 200; text-shadow: 0 0 10px #000; }
+        .overlay { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 90%; background: rgba(10, 10, 10, 0.98); border: 3px solid var(--user-color); border-radius: 20px; padding: 25px; box-sizing: border-box; z-index: 100; animation: glow 1.5s infinite alternate; }
+        
+        #login-screen { display: block; }
+        input#player-name { width: 100%; padding: 12px; margin: 15px 0; border-radius: 8px; border: 2px solid var(--user-color); background: #000; color: #fff; font-size: 16px; text-align: center; box-sizing: border-box; outline: none; }
+        
+        .color-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .c-btn { width: 100%; height: 50px; border-radius: 8px; border: 2px solid #333; cursor: pointer; color: #fff; font-weight: bold; font-size: 10px; }
+        .c-rain { background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f); border: none; }
+        .c-gold { background: linear-gradient(45deg, #FFD700, #FFFACD); color: #000; }
+
+        .btn { width: 100%; padding: 15px; background: var(--user-color); color: #000; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        #leaderboard { margin-top: 15px; width: 100%; border-collapse: collapse; font-size: 12px; color: #aaa; }
+        #leaderboard th { border-bottom: 1px solid #333; color: var(--user-color); padding-bottom: 5px; }
+
+        .controls { position: absolute; bottom: 20px; width: 100%; display: flex; justify-content: space-around; }
+        .c_btn { width: 75px; height: 75px; background: rgba(255, 255, 255, 0.1); border: 2px solid var(--user-color); border-radius: 50%; color: var(--user-color); font-size: 30px; display: flex; align-items: center; justify-content: center; }
+        
+        @keyframes glow { from { box-shadow: 0 0 20px var(--user-color); } to { box-shadow: 0 0 40px var(--user-shadow); } }
+        @keyframes shake { 0% { transform: translate(0,0); } 25% { transform: translate(5px, 0); } 50% { transform: translate(-5px, 0); } 75% { transform: translate(5px, 0); } 100% { transform: translate(0,0); } }
+    </style>
+</head>
+<body>
+
+    <div class="header">CHILLFORGE</div>
+    <div class="score">SCORE: <span id="s-count">0</span> | BEST: <span id="h-count">0</span></div>
+    
+    <div id="battle-container">
+        <div id="friend-progress">🏍️</div>
+        <div id="target-flag">🏁</div>
+    </div>
+
+    <div id="milestone">CONGRATULATIONS 🎉👏</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="login-screen" class="overlay">
+        <h2 style="color: var(--user-color);">CHILLFORGE ID</h2>
+        <input type="text" id="player-name" placeholder="Enter Your Name..." maxlength="12">
+        <div class="color-grid">
+            <button class="c-btn c-rain" onclick="start('rainbow')">RAINBOW</button>
+            <button class="c-btn c-gold" onclick="start('gold')">GOLD</button>
+            <button class="c-btn" style="background:#0ff;color:#000" onclick="start('#0ff')">CYAN</button>
+            <button class="c-btn" style="background:#f0f;color:#fff" onclick="start('#f0f')">PURPLE</button>
+            <button class="c-btn" style="background:#ff7900;color:#000" onclick="start('#ff7900')">ORANGE</button>
+            <button class="c-btn" style="background:#fff;color:#000" onclick="start('silver')">SILVER</button>
+        </div>
+    </div>
+
+    <div id="game-over" class="overlay">
+        <h1 id="result-title">WRECKED! 💥</h1>
+        <div style="font-size: 40px; font-weight: bold;" id="final-score">0</div>
+        <table id="leaderboard">
+            <thead><tr><th>#</th><th>PLAYER</th><th>SCORE</th></tr></thead>
+            <tbody id="lb-body"></tbody>
+        </table>
+        <button class="btn" onclick="share()">CHALLENGE FRIENDS 📲</button>
+        <button class="btn" style="background:#222;color:#fff" onclick="location.reload()">RETRY</button>
+    </div>
+
+    <div class="controls">
+        <div class="btn c_btn" id="l_Btn">◀</div>
+        <div class="btn c_btn" id="r_Btn">▶</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        canvas.width = Math.min(window.innerWidth - 20, 400);
+        canvas.height = window.innerHeight - 150;
+
+        const params = new URLSearchParams(window.location.search);
+        const challengeScore = parseInt(params.get('score')) || 0;
+        const challenger = params.get('by') || "";
+
+        if(challenger) document.getElementById("battle-container").style.display = "block";
+
+        let score = 0, speed = 6, active = false, pName = "Rider";
+        let bonusActive = false, boostMultiplier = 1, lastMilestone = 0;
+        let bColor = "#f0f", sColor = "#f0f";
+        let high = localStorage.getItem("cf_best") || 0;
+        let lb = JSON.parse(localStorage.getItem("cf_lb")) || [];
+
+        document.getElementById("h-count").innerText = high;
+        const bike = { x: canvas.width / 2 - 15, y: canvas.height - 80, w: 30, h: 60 };
+        const traffic = [];
+
+        function start(c) {
+            pName = document.getElementById("player-name").value || "Rider";
+            bColor = c; sColor = (c==='rainbow' || c==='silver') ? '#fff' : (c==='gold' ? '#ffb000' : c);
+            document.querySelector(':root').style.setProperty('--user-color', sColor);
+            document.getElementById('login-screen').style.display = 'none';
+            active = true; spawn(); draw();
+        }
+
+        function spawn() {
+            if(!active) return;
+            traffic.push({ x: Math.random()*(canvas.width-40), y: -100, w: 40, h: 80, p: false });
+            // Keep spawning during bonus, but slow down slightly for visibility at high speed
+            let spawnRate = bonusActive ? 600 : Math.max(300, 1200 - (score * 2));
+            setTimeout(spawn, spawnRate);
+        }
+
+        function showMsg(txt, time) {
+            const m = document.getElementById("milestone");
+            m.innerText = txt;
+            m.style.opacity = "1";
+            setTimeout(() => { m.style.opacity = "0"; }, time);
+        }
+
+        function startBonus() {
+            bonusActive = true;
+            boostMultiplier = 2;
+            let oldSpeed = speed;
+            speed = speed * 2;
+            
+            // Visual Ghost Effect
+            canvas.style.filter = "hue-rotate(180deg) brightness(1.3)";
+            
+            setTimeout(() => {
+                bonusActive = false;
+                boostMultiplier = 1;
+                speed = oldSpeed + 0.3; // Permanent slight speed up
+                canvas.style.filter = "none";
+            }, 6000);
+        }
+
+        function gameOver() {
+            active = false;
+            lb.push({ n: pName, s: score });
+            lb.sort((a,b) => b.s - a.s);
+            lb = lb.slice(0, 3);
+            localStorage.setItem("cf_lb", JSON.stringify(lb));
+            if(score > high) localStorage.setItem("cf_best", score);
+
+            document.getElementById("lb-body").innerHTML = lb.map((e, i) => `<tr><td>${i+1}</td><td>${e.n.toUpperCase()}</td><td>${e.s}</td></tr>`).join('');
+            document.getElementById("final-score").innerText = score;
+            document.getElementById("game-over").style.display = "block";
+        }
+
+        function share() {
+            const link = `${window.location.href.split('?')[0]}?score=${score}&by=${encodeURIComponent(pName)}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent("I scored "+score+" on ChillForge! Beat me: "+link)}`, '_blank');
+        }
+
+        function draw() {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            
+            if(challengeScore) {
+                let p = Math.min((score/challengeScore)*100, 100);
+                document.getElementById("friend-progress").style.left = p + "%";
+                if(p>=100) document.getElementById("target-flag").style.filter = "grayscale(0) drop-shadow(0 0 5px #ff7900)";
+            }
+
+            // Draw User Bike
+            ctx.fillStyle = bColor === 'rainbow' ? 'cyan' : (bColor === 'gold' ? '#FFD700' : bColor);
+            ctx.shadowBlur = 20; ctx.shadowColor = sColor;
+            if(bonusActive) ctx.globalAlpha = 0.6; // Ghost transparency
+            ctx.fillRect(bike.x, bike.y, bike.w, bike.h);
+            ctx.globalAlpha = 1.0;
+
+            // Update & Draw Traffic
+            traffic.forEach((v, i) => {
+                v.y += speed;
+                // Collision only if bonus is NOT active
+                if(!bonusActive && bike.x < v.x+v.w && bike.x+bike.w > v.x && bike.y < v.y+v.h && bike.y+bike.h > v.y) gameOver();
+                
+                if(v.y > canvas.height && !v.p) {
+                    score += (10 * boostMultiplier);
+                    v.p = true;
+                    
+                    // Milestone Logic
+                    if(score > 0 && score % 100 === 0 && score !== lastMilestone) {
+                        lastMilestone = score;
+                        showMsg("CONGRATULATIONS 🎉👏", 2000);
+                        startBonus();
+                        
+                        if(score % 500 === 0) {
+                            setTimeout(() => showMsg(`AMAZING! SCORE: ${score} 🏆`, 3000), 2100);
+                        }
+                    }
+                }
+            });
+
+            traffic.forEach(v => { 
+                ctx.fillStyle="#f0f"; 
+                ctx.shadowColor = "#f0f";
+                ctx.fillRect(v.x, v.y, v.w, v.h); 
+            });
+
+            document.getElementById("s-count").innerText = score;
+            if(active) requestAnimationFrame(draw);
+        }
+
+        document.getElementById("l_Btn").ontouchstart = (e) => { e.preventDefault(); if(bike.x > 30) bike.x -= 50; };
+        document.getElementById("r_Btn").ontouchstart = (e) => { e.preventDefault(); if(bike.x < canvas.width-60) bike.x += 50; };
+    </script>
+</body>
+</html>
